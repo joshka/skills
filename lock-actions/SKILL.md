@@ -94,7 +94,7 @@ Read `.github/` and the repo's rules (read-only), then report a table: conventio
 | Triggers | `pull_request`, `push` to the default branch, and `merge_group` if a merge queue is on. No path filters on the main check workflow |
 | Least privilege | Top-level `permissions:` is `{}` or `contents: read`. Each checkout sets `persist-credentials: false` |
 | Pins | Every remote `uses:` is pinned to a 40-char SHA with a `# ref` comment (or already locked). The comment matches the action's recommended ref (see the ref policy in step 1) |
-| Dependabot | A `github-actions` ecosystem entry with a `cooldown` |
+| Renovate | A Renovate config that extends `github>joshka/renovate-config`, with `constraints.ghActionsLock` set to `TOOL_VERSION` once the repo is locked |
 | Workflow linting | zizmor and actionlint jobs exist. Container images are pinned by digest |
 | Shape | Published action manifests, reusable workflow calls and local `./` actions (these feed into preflight) |
 
@@ -104,7 +104,7 @@ Then decide, and say which you chose:
 - **Small gaps** (a job missing from `needs`, a stale ref comment, a missing `persist-credentials`):
   fix them in the same PR, each listed under "Other changes" with its reason.
 - **Big gaps** (no `required` job, required checks pointing elsewhere, no main check workflow, no
-  Dependabot): stop. Recommend the change, and offer to do it as its own PR before locking. Don't
+  Renovate): stop. Recommend the change, and offer to do it as its own PR before locking. Don't
   quietly restructure CI inside a lockfile PR.
 - **A convention here looks wrong for this repo:** say so, and suggest a change to this skill
   rather than bending the repo to fit.
@@ -152,7 +152,7 @@ jj diff .github/workflows        # or: git diff .github/workflows
 
 1. **The commit didn't change.** Compare each locked `commit:` in `actions.lock` against
    `$BEFORE_PINS`. A mismatch is an upgrade, not onboarding.
-2. **The ref is the one you want.** The ref in the workflow decides what Dependabot updates and
+2. **The ref is the one you want.** The ref in the workflow decides what Renovate updates and
    what a reader believes is running. The tool picks *a* ref that contains the pinned commit,
    ignoring your `# comment`. A branch is only picked when its head happens to equal the pinned
    commit, so the result can differ from one day to the next. Seen on tui-widgets:
@@ -172,7 +172,7 @@ for each ref you want to change:
 Ref policy, decided once per action:
 
 - An exact `vX.Y.Z` tag when one points at the commit you want. Each update is then a named
-  version that Dependabot can propose.
+  version that Renovate can propose.
 - The README-documented branch plus inputs for actions designed around branches
   (dtolnay/rust-toolchain: `@master` + `toolchain:`). Branch refs never move on their own: they
   advance only with `--relock`, so they need someone to refresh them on a schedule.
@@ -252,13 +252,13 @@ Why: these either break once the repo is locked, or are the remaining unpinned c
   `version:` input older than 1.32.0 needs bumping.
 - **Container images** (`docker://rhysd/actionlint:1.7.12`, `container:`, `services:`): the
   lockfile doesn't cover them. Pin by `@sha256:` digest, with the tag in a comment.
-- **Dependabot**: keep the `github-actions` ecosystem and `cooldown`. Dependabot updates
-  `actions.lock` in its own PRs, and the tool reads the cooldown for its `fresh-tag` notice.
+- **Renovate**: set `constraints.ghActionsLock` in the repo's Renovate config to `TOOL_VERSION`, so
+  that Renovate updates `actions.lock` in its own PRs and writes the same format.
 - `runs-on: ubuntu-latest` is out of scope.
 
 ## 3b. Maintainer docs
 
-Why: after this PR, people (and agents) will add actions, merge Dependabot bumps, and hit lockfile
+Why: after this PR, people (and agents) will add actions, merge Renovate bumps, and hit lockfile
 failures without having read this skill. The repo needs its own short explanation.
 
 - Copy `assets/github-actions.md` to `docs/github-actions.md`. Fill in `{{CHECK_WORKFLOW}}`
@@ -272,8 +272,8 @@ failures without having read this skill. The repo needs its own short explanatio
   Don't create an `AGENTS.md` if the repo doesn't have one.
 - Keep it public-safe: no personal details, no references to this skill.
 
-When the tool pin in CI changes later, update the version in `docs/github-actions.md` in the same
-PR.
+When the tool pin in CI changes later, update the version in `docs/github-actions.md` and
+`constraints.ghActionsLock` in the Renovate config in the same PR.
 
 ## 4. Verify and PR
 
